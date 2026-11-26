@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.fantasyfools.ironsrpgbridge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "irons_rpg_bridge.refmap.json",
+  "mixins": [
+    "SpellCostMixin"
+  ],
+  "client": [
+    "SpellTooltipMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

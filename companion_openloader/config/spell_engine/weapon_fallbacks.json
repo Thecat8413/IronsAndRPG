@@ -1,0 +1,40 @@
+{
+  "_comment": "Starter template for assigning Spell Engine spell_container support to Iron's Spells staves/implements. Copy into config/spell_engine/weapon_fallbacks.json in the Fantasy-and-Fools pack and adjust IDs as needed.",
+  "weapons": [
+    {
+      "id": "irons_spellbooks:graybeard_staff",
+      "spell_container": {
+        "content": "MAGIC",
+        "max_spell_count": 3
+      }
+    },
+    {
+      "id": "irons_spellbooks:artificer_cane",
+      "spell_container": {
+        "content": "MAGIC",
+        "max_spell_count": 3
+      }
+    },
+    {
+      "id": "irons_spellbooks:ice_staff",
+      "spell_container": {
+        "content": "MAGIC",
+        "max_spell_count": 3
+      }
+    },
+    {
+      "id": "irons_spellbooks:lightning_rod",
+      "spell_container": {
+        "content": "MAGIC",
+        "max_spell_count": 3
+      }
+    },
+    {
+      "id": "irons_spellbooks:blood_staff",
+      "spell_container": {
+        "content": "MAGIC",
+        "max_spell_count": 3
+      }
+    }
+  ]
+}

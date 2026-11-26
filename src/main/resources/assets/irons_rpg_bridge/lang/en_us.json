@@ -1,0 +1,7 @@
+{
+  "message.irons_rpg_bridge.not_enough_mana": "Not enough Mana (%s required)",
+  "tooltip.irons_rpg_bridge.mana_cost": "Mana Cost: %s",
+  "tooltip.irons_rpg_bridge.mana_cost_channel": "Mana Cost: %s/tick",
+  "tooltip.irons_rpg_bridge.mana_waives_runes": "Uses Mana instead of Runes when available",
+  "tooltip.irons_rpg_bridge.mana_only": "Requires Mana to cast"
+}
