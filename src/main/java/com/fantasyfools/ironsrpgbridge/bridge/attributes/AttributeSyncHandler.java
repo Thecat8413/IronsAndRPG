@@ -14,7 +14,9 @@ import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,6 +29,9 @@ import java.util.function.Predicate;
  */
 public final class AttributeSyncHandler {
 
+    public record ModifierEntry(ResourceLocation id, double amount, AttributeModifier.Operation operation) {
+    }
+
     private static final ResourceLocation HASTE_TO_IRONS_CAST_TIME_ID =
             IronsRpgBridgeMod.id("haste_to_irons_cast_time");
     private static final ResourceLocation HASTE_TO_IRONS_CDR_ID =
@@ -34,7 +39,7 @@ public final class AttributeSyncHandler {
     private static final ResourceLocation IRONS_TO_SPELL_HASTE_ID =
             IronsRpgBridgeMod.id("irons_to_spell_haste");
 
-    private static final Predicate<ResourceLocation> IS_BRIDGED_MODIFIER =
+    public static final Predicate<ResourceLocation> IS_BRIDGED_MODIFIER =
             id -> IronsRpgBridgeMod.MOD_ID.equals(id.getNamespace());
 
     private static final Map<UUID, Integer> LAST_RAW_HASH = new ConcurrentHashMap<>();
@@ -111,8 +116,8 @@ public final class AttributeSyncHandler {
             double rawSp = getRawAttributeValue(entity, mapping.spellPowerAttr(), IS_BRIDGED_MODIFIER);
             double rawIrons = getRawAttributeValue(entity, mapping.ironsAttr(), IS_BRIDGED_MODIFIER);
 
-            double toIrons = Math.max(0.0, rawSp) * spToIronsRatio * mapping.weight();
-            double toSp = Math.max(0.0, rawIrons - 1.0) * ironsToSpRatio * mapping.weight();
+            double toIrons = computeSpellPowerToIronsBonus(rawSp, spToIronsRatio, mapping.weight(), Double.MAX_VALUE);
+            double toSp = computeIronsToSpellPowerBonus(rawIrons, ironsToSpRatio, mapping.weight());
 
             ironsBonuses.merge(mapping.ironsAttr(), toIrons, Double::sum);
             spellPowerBonuses.merge(mapping.spellPowerAttr(), toSp, Double::sum);
@@ -122,7 +127,7 @@ public final class AttributeSyncHandler {
         if (generalWeight > 0.0) {
             SchoolMappingRegistry.getIronsGeneralSpellPower().ifPresent(generalAttr -> {
                 double rawGeneral = getRawAttributeValue(entity, generalAttr, IS_BRIDGED_MODIFIER);
-                double generalToSp = Math.max(0.0, rawGeneral - 1.0) * ironsToSpRatio * generalWeight;
+                double generalToSp = computeIronsToSpellPowerBonus(rawGeneral, ironsToSpRatio, generalWeight);
                 if (generalToSp > 0.0) {
                     for (Holder<Attribute> spAttr : SchoolMappingRegistry.getCoreSpellPowerAttrs()) {
                         spellPowerBonuses.merge(spAttr, generalToSp, Double::sum);
@@ -160,19 +165,18 @@ public final class AttributeSyncHandler {
         double rawHasteAttr = getRawAttributeValue(entity, hasteAttr, IS_BRIDGED_MODIFIER);
         // Spell Power haste uses 100.0 as 1.0x baseline (e.g., 150.0 = 1.5x haste)
         boolean hundredBased = hasteAttr.value().getDefaultValue() >= 50.0;
-        double rawHasteMultiplier = hundredBased ? (rawHasteAttr / 100.0) : rawHasteAttr;
-        double hasteAboveBase = Math.max(0.0, rawHasteMultiplier - 1.0);
-
         double maxHasteBonus = BridgeConfig.MAX_BRIDGED_HASTE_BONUS.get();
 
         // Haste -> Iron's cast_time_reduction & cooldown_reduction
         if (castTimeOpt.isPresent()) {
-            double castBonus = Math.min(maxHasteBonus, hasteAboveBase * BridgeConfig.HASTE_TO_IRONS_CAST_TIME_RATIO.get());
+            double castBonus = computeHasteToIronsBonus(
+                    rawHasteAttr, hundredBased, BridgeConfig.HASTE_TO_IRONS_CAST_TIME_RATIO.get(), maxHasteBonus);
             applyTransientModifier(entity, castTimeOpt.get(), HASTE_TO_IRONS_CAST_TIME_ID,
                     castBonus, AttributeModifier.Operation.ADD_VALUE);
         }
         if (cdrOpt.isPresent()) {
-            double cdrBonus = Math.min(maxHasteBonus, hasteAboveBase * BridgeConfig.HASTE_TO_IRONS_CDR_RATIO.get());
+            double cdrBonus = computeHasteToIronsBonus(
+                    rawHasteAttr, hundredBased, BridgeConfig.HASTE_TO_IRONS_CDR_RATIO.get(), maxHasteBonus);
             applyTransientModifier(entity, cdrOpt.get(), HASTE_TO_IRONS_CDR_ID,
                     cdrBonus, AttributeModifier.Operation.ADD_VALUE);
         }
@@ -185,16 +189,62 @@ public final class AttributeSyncHandler {
                 .map(attr -> getRawAttributeValue(entity, attr, IS_BRIDGED_MODIFIER))
                 .orElse(1.0);
 
-        double combinedIronsSpeed = (Math.max(0.0, rawCastTimeRed - 1.0) + Math.max(0.0, rawCdr - 1.0)) * 0.5;
-        double hasteBonus = hundredBased ? (combinedIronsSpeed * 100.0) : combinedIronsSpeed;
+        double hasteBonus = computeIronsToHasteBonus(rawCastTimeRed, rawCdr, hundredBased);
         applyTransientModifier(entity, hasteAttr, IRONS_TO_SPELL_HASTE_ID,
                 hasteBonus, AttributeModifier.Operation.ADD_VALUE);
     }
 
+    public static double computeSpellPowerToIronsBonus(double rawSp, double ratio, double weight, double maxCap) {
+        double raw = Math.max(0.0, rawSp) * ratio * weight;
+        return Math.min(maxCap, Math.max(0.0, raw));
+    }
+
+    public static double computeIronsToSpellPowerBonus(double rawIrons, double ratio, double weight) {
+        return Math.max(0.0, rawIrons - 1.0) * ratio * weight;
+    }
+
+    public static double computeHasteToIronsBonus(double rawHasteAttr, boolean hundredBased, double ratio, double maxCap) {
+        double rawHasteMultiplier = hundredBased ? (rawHasteAttr / 100.0) : rawHasteAttr;
+        double hasteAboveBase = Math.max(0.0, rawHasteMultiplier - 1.0);
+        return Math.min(maxCap, hasteAboveBase * ratio);
+    }
+
+    public static double computeIronsToHasteBonus(double rawCastTimeRed, double rawCdr, boolean hundredBased) {
+        double combinedIronsSpeed = (Math.max(0.0, rawCastTimeRed - 1.0) + Math.max(0.0, rawCdr - 1.0)) * 0.5;
+        return hundredBased ? (combinedIronsSpeed * 100.0) : combinedIronsSpeed;
+    }
+
+    /**
+     * Pure modifier evaluator skipping any modifier whose ID matches {@code ignorePredicate}.
+     * Follows Minecraft's modifier order:
+     * {@code (base + sum(ADD_VALUE)) * (1 + sum(ADD_MULTIPLIED_BASE)) * product(1 + ADD_MULTIPLIED_TOTAL)}.
+     */
+    public static double computeRawValue(
+            double baseValue,
+            Iterable<ModifierEntry> modifiers,
+            Predicate<ResourceLocation> ignorePredicate
+    ) {
+        double addSum = 0.0;
+        double multBaseSum = 0.0;
+        double multTotalProduct = 1.0;
+
+        for (ModifierEntry modifier : modifiers) {
+            if (ignorePredicate.test(modifier.id())) {
+                continue;
+            }
+            switch (modifier.operation()) {
+                case ADD_VALUE -> addSum += modifier.amount();
+                case ADD_MULTIPLIED_BASE -> multBaseSum += modifier.amount();
+                case ADD_MULTIPLIED_TOTAL -> multTotalProduct *= (1.0 + modifier.amount());
+            }
+        }
+
+        return (baseValue + addSum) * (1.0 + multBaseSum) * multTotalProduct;
+    }
+
     /**
      * Computes the effective value of an entity's attribute while skipping any modifiers whose ID
-     * matches {@code ignorePredicate}. Follows Minecraft's standard modifier order:
-     * (base + ADD_VALUE) * (1 + sum(ADD_MULTIPLIED_BASE)) * product(1 + ADD_MULTIPLIED_TOTAL).
+     * matches {@code ignorePredicate}.
      */
     public static double getRawAttributeValue(
             LivingEntity entity,
@@ -206,23 +256,12 @@ public final class AttributeSyncHandler {
             return attr.value().getDefaultValue();
         }
 
-        double base = instance.getBaseValue();
-        double addSum = 0.0;
-        double multBaseSum = 0.0;
-        double multTotalProduct = 1.0;
-
+        List<ModifierEntry> entries = new ArrayList<>();
         for (AttributeModifier modifier : instance.getModifiers()) {
-            if (ignorePredicate.test(modifier.id())) {
-                continue;
-            }
-            switch (modifier.operation()) {
-                case ADD_VALUE -> addSum += modifier.amount();
-                case ADD_MULTIPLIED_BASE -> multBaseSum += modifier.amount();
-                case ADD_MULTIPLIED_TOTAL -> multTotalProduct *= (1.0 + modifier.amount());
-            }
+            entries.add(new ModifierEntry(modifier.id(), modifier.amount(), modifier.operation()));
         }
 
-        double value = (base + addSum) * (1.0 + multBaseSum) * multTotalProduct;
+        double value = computeRawValue(instance.getBaseValue(), entries, ignorePredicate);
         return attr.value().sanitizeValue(value);
     }
 
@@ -247,7 +286,7 @@ public final class AttributeSyncHandler {
         if (existing != null && Math.abs(existing.amount() - amount) < 1.0e-5 && existing.operation() == operation) {
             return;
         }
-        instance.addOrReplaceTransientModifier(new AttributeModifier(modId, amount, operation));
+        instance.addOrUpdateTransientModifier(new AttributeModifier(modId, amount, operation));
     }
 
     private static void clearAllBridgedModifiers(LivingEntity entity) {

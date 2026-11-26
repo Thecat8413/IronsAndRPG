@@ -45,7 +45,7 @@ public final class CritBridgeHandler {
             return;
         }
 
-        event.setAmount((float) (event.getAmount() * critMultiplier));
+        event.setAmount(calculateCritDamage(event.getAmount(), critMultiplier));
         spawnCritFeedback(event.getEntity());
     }
 
@@ -69,13 +69,37 @@ public final class CritBridgeHandler {
             return;
         }
 
-        event.setHealAmount((float) (event.getHealAmount() * critMultiplier));
-        spawnCritFeedback(event.getTargetEntity() != null ? event.getTargetEntity() : caster);
+        LivingEntity target = event.getTargetEntity() != null ? event.getTargetEntity() : caster;
+        float bonusHeal = calculateBonusCritHeal(event.getHealAmount(), critMultiplier);
+        if (bonusHeal > 0.0F) {
+            target.heal(bonusHeal);
+        }
+        spawnCritFeedback(target);
+    }
+
+    public static float calculateCritDamage(float baseDamage, double critMultiplier) {
+        if (baseDamage <= 0.0F || critMultiplier <= 1.0) {
+            return baseDamage;
+        }
+        return (float) (baseDamage * critMultiplier);
+    }
+
+    public static float calculateBonusCritHeal(float baseHeal, double critMultiplier) {
+        if (baseHeal <= 0.0F || critMultiplier <= 1.0) {
+            return 0.0F;
+        }
+        return (float) (baseHeal * (critMultiplier - 1.0));
     }
 
     private static double readCritChance(LivingEntity entity) {
         return SchoolMappingRegistry.getSpellPowerCritChance()
-                .map(attr -> normalizePercentageAttribute(entity, attr, 0.05))
+                .map(attr -> {
+                    AttributeInstance inst = entity.getAttribute(attr);
+                    if (inst == null) {
+                        return 0.05;
+                    }
+                    return normalizeCritChance(inst.getValue(), attr.value().getDefaultValue());
+                })
                 .orElse(0.0);
     }
 
@@ -86,28 +110,25 @@ public final class CritBridgeHandler {
                     if (inst == null) {
                         return 1.5;
                     }
-                    double value = inst.getValue();
-                    // Spell Power stores critical_damage on a 100-based scale (e.g. 150.0 = 1.5x)
-                    return attr.value().getDefaultValue() >= 50.0 ? (value / 100.0) : value;
+                    return normalizeCritDamageMultiplier(inst.getValue(), attr.value().getDefaultValue());
                 })
                 .orElse(1.5);
     }
 
-    private static double normalizePercentageAttribute(
-            LivingEntity entity,
-            Holder<Attribute> attr,
-            double fallbackBaseChance
-    ) {
-        AttributeInstance inst = entity.getAttribute(attr);
-        if (inst == null) {
-            return fallbackBaseChance;
+    public static double normalizeCritChance(double attrValue, double defaultBaseValue) {
+        // Spell Power critical_chance uses 100.0 baseline (e.g. 115.0 = 15% crit chance)
+        if (defaultBaseValue >= 50.0) {
+            return Math.max(0.0, (attrValue - 100.0) / 100.0);
         }
-        double value = inst.getValue();
-        // Spell Power critical_chance has base 100.0 (meaning 0% bonus above 100, plus 5% innate or 105.0)
-        if (attr.value().getDefaultValue() >= 50.0) {
-            return Math.max(0.0, (value - 100.0) / 100.0);
+        return Math.max(0.0, attrValue);
+    }
+
+    public static double normalizeCritDamageMultiplier(double attrValue, double defaultBaseValue) {
+        // Spell Power critical_damage uses 100-based percentage (e.g. 150.0 = 1.5x multiplier)
+        if (defaultBaseValue >= 50.0) {
+            return Math.max(1.0, attrValue / 100.0);
         }
-        return Math.max(0.0, value);
+        return Math.max(1.0, attrValue);
     }
 
     private static void spawnCritFeedback(LivingEntity target) {

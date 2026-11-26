@@ -28,10 +28,13 @@ public final class ManaCostCalculator {
     }
 
     public static boolean isBridgedMagicSchool(String schoolId) {
-        if (schoolId == null || schoolId.isBlank()) {
+        return isBridgedMagicSchool(schoolId, BridgeConfig.BRIDGED_MAGIC_SCHOOLS.get());
+    }
+
+    public static boolean isBridgedMagicSchool(String schoolId, List<? extends String> allowlist) {
+        if (schoolId == null || schoolId.isBlank() || allowlist == null) {
             return false;
         }
-        List<? extends String> allowlist = BridgeConfig.BRIDGED_MAGIC_SCHOOLS.get();
         for (String allowed : allowlist) {
             if (schoolId.equalsIgnoreCase(allowed)) {
                 return true;
@@ -45,10 +48,24 @@ public final class ManaCostCalculator {
      * {@code baseManaPerSpell + (runeItemCount * manaPerRune) + (castDurationSeconds * manaPerCastSecond)}.
      */
     public static float calculateCastCost(int runeItemCount, float castDurationSeconds, BridgeConfig.ResourceMode mode) {
-        double base = BridgeConfig.BASE_MANA_PER_SPELL.get();
-        double perRune = BridgeConfig.MANA_PER_RUNE.get();
-        double perSecond = BridgeConfig.MANA_PER_CAST_SECOND.get();
+        return calculateCastCost(
+                runeItemCount,
+                castDurationSeconds,
+                mode,
+                BridgeConfig.BASE_MANA_PER_SPELL.get(),
+                BridgeConfig.MANA_PER_RUNE.get(),
+                BridgeConfig.MANA_PER_CAST_SECOND.get()
+        );
+    }
 
+    public static float calculateCastCost(
+            int runeItemCount,
+            float castDurationSeconds,
+            BridgeConfig.ResourceMode mode,
+            double base,
+            double perRune,
+            double perSecond
+    ) {
         double total = base
                 + (Math.max(0, runeItemCount) * perRune)
                 + (Math.max(0.0F, castDurationSeconds) * perSecond);
@@ -64,10 +81,14 @@ public final class ManaCostCalculator {
      * Computes the per-tick Iron's Mana drain for channeled Spell Engine spells.
      */
     public static float calculateChannelTickCost(BridgeConfig.ResourceMode mode) {
-        double perTick = BridgeConfig.MANA_PER_CHANNEL_TICK.get();
+        return calculateChannelTickCost(mode, BridgeConfig.MANA_PER_CHANNEL_TICK.get());
+    }
+
+    public static float calculateChannelTickCost(BridgeConfig.ResourceMode mode, double perTick) {
+        double cost = perTick;
         if (mode == BridgeConfig.ResourceMode.HYBRID_DISCOUNT) {
-            perTick *= HYBRID_DISCOUNT_MULTIPLIER;
+            cost *= HYBRID_DISCOUNT_MULTIPLIER;
         }
-        return (float) Math.max(0.0, perTick);
+        return (float) Math.max(0.0, cost);
     }
 }

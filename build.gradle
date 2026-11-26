@@ -51,6 +51,8 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    addModdingDependenciesTo(sourceSets.test)
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
@@ -75,17 +77,24 @@ repositories {
 }
 
 dependencies {
-    // Iron's Spells 'n Spellbooks (verify exact 1.21.1 coordinates on iron.wiki/developers)
-    compileOnly "io.redspace:irons_spellbooks:${irons_spells_version}:api"
-    runtimeOnly "io.redspace:irons_spellbooks:${irons_spells_version}"
+    // Iron's Spells 'n Spellbooks (use full artifact so network packets & SpellDamageSource are on classpath)
+    implementation "io.redspace:irons_spellbooks:${irons_spells_version}"
     runtimeOnly "io.redspace:irons_lib:${irons_lib_version}"
 
     // Spell Engine & Spell Power (use exact 1.21.1 NeoForge version IDs from Modrinth)
     implementation "maven.modrinth:spell-power:${spell_power_version}"
     implementation "maven.modrinth:spell-engine:${spell_engine_version}"
 
-    // Optional soft-supported addon
-    compileOnly "maven.modrinth:more-spell-attributes:${more_spell_attributes_version}"
+    // Optional soft-supported addon (Modrinth ID z7YR5Db9 = more-spell-attributes)
+    compileOnly "maven.modrinth:z7YR5Db9:${more_spell_attributes_version}"
+
+    // Local Unit Testing (JUnit 5)
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
 }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {

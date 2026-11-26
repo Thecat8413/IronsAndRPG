@@ -45,18 +45,34 @@ public final class ResistBridgeHandler {
 
         double generalResist = readAttributeOrDefault(target, SchoolMappingRegistry.getIronsSpellResist().orElse(null), 1.0);
         double schoolResist = resolveSchoolResist(target, source);
+        double maxReduction = BridgeConfig.MAX_MAGIC_RESIST_REDUCTION.get();
 
-        // Iron's resistance baseline is 1.0 (0% reduction). Values above 1.0 reduce damage; below 1.0 increase it.
+        float adjusted = calculateResistedDamage(event.getAmount(), generalResist, schoolResist, maxReduction);
+        if (adjusted != event.getAmount()) {
+            event.setAmount(adjusted);
+        }
+    }
+
+    /**
+     * Applies Iron's baseline-1.0 resistance scaling while clamping maximum damage reduction
+     * to {@code maxReduction} so combined resists cannot grant 100% immunity unless configured.
+     */
+    public static float calculateResistedDamage(
+            float incomingDamage,
+            double generalResist,
+            double schoolResist,
+            double maxReduction
+    ) {
+        if (incomingDamage <= 0.0F) {
+            return incomingDamage;
+        }
         double combinedResistAboveBase = (generalResist - 1.0) + (schoolResist - 1.0);
         if (Math.abs(combinedResistAboveBase) < 1.0e-4) {
-            return;
+            return incomingDamage;
         }
-
-        double maxReduction = BridgeConfig.MAX_MAGIC_RESIST_REDUCTION.get();
-        double reduction = Math.min(maxReduction, combinedResistAboveBase);
-        double damageMultiplier = Math.max(1.0 - maxReduction, 1.0 - reduction);
-
-        event.setAmount((float) (event.getAmount() * damageMultiplier));
+        double clampedReduction = Math.min(maxReduction, combinedResistAboveBase);
+        double damageMultiplier = Math.max(1.0 - maxReduction, 1.0 - clampedReduction);
+        return (float) (incomingDamage * damageMultiplier);
     }
 
     private static boolean isSpellEngineMagicDamage(DamageSource source) {

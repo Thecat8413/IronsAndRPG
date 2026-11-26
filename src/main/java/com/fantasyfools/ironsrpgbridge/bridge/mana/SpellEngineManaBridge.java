@@ -9,6 +9,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.spell_engine.api.spell.Spell;
+import net.spell_engine.api.spell.event.SpellEvents;
+import net.spell_engine.internals.casting.SpellCast;
+import net.spell_engine.internals.cost.Ammo;
 
 /**
  * Coordinates Tier 2 Mana-for-Runes execution between Spell Engine cast attempts / cost consumption
@@ -38,14 +42,84 @@ public final class SpellEngineManaBridge {
 
     /**
      * Registers Spell Engine event callbacks during {@code FMLCommonSetupEvent}.
-     *
-     * <p>TODO: Wire directly to {@code net.spell_engine.api.event.SpellEvents.CASTING_ATTEMPT}
-     * and {@code COST_CONSUME} (or the exact 1.10.9+1.21.1 event names) once Spell Engine's jar
-     * is resolved by Gradle, delegating to {@link #evaluateCastAttempt} and {@link #consumeManaForCast}.
      */
     public static void registerHooks() {
-        IronsRpgBridgeMod.LOGGER.debug("SpellEngineManaBridge hooks initialized (mode={})",
+        SpellEvents.CASTING_ATTEMPT.POST.register(args -> {
+            if (!(args.caster() instanceof ServerPlayer serverPlayer)) {
+                return null;
+            }
+            Spell spell = args.spell().value();
+            ResourceLocation schoolId = extractSchoolId(spell);
+            int runeCount = extractRuneCount(spell);
+            float castDuration = extractCastDuration(spell);
+
+            boolean playerHasRunes = Ammo.ammoForSpell(serverPlayer, spell, args.itemStack()).satisfied();
+            ManaPaymentResult result = evaluateCastAttempt(
+                    serverPlayer, schoolId, runeCount, castDuration, playerHasRunes);
+            if (result == ManaPaymentResult.DENIED_INSUFFICIENT_MANA) {
+                return SpellCast.Attempt.none();
+            }
+            return null;
+        });
+
+        SpellEvents.COST_CONSUME.register(args -> {
+            if (!(args.caster() instanceof ServerPlayer serverPlayer)) {
+                return;
+            }
+            Spell spell = args.spell().value();
+            consumeManaForCast(
+                    serverPlayer,
+                    extractSchoolId(spell),
+                    extractRuneCount(spell),
+                    extractCastDuration(spell)
+            );
+        });
+
+        IronsRpgBridgeMod.LOGGER.debug("SpellEngineManaBridge hooks registered (mode={})",
                 BridgeConfig.RESOURCE_MODE.get());
+    }
+
+    public static ResourceLocation extractSchoolId(Spell spell) {
+        return spell != null && spell.school != null ? spell.school.id : null;
+    }
+
+    public static int extractRuneCount(Spell spell) {
+        return spell != null && spell.cost != null && spell.cost.item != null
+                ? Math.max(0, spell.cost.item.amount)
+                : 0;
+    }
+
+    public static float extractCastDuration(Spell spell) {
+        return spell != null && spell.active != null && spell.active.cast != null
+                ? Math.max(0.0F, spell.active.cast.duration)
+                : 0.0F;
+    }
+
+    /**
+     * Pure state-machine evaluator for Mana payment decisions (directly unit-testable).
+     */
+    public static ManaPaymentResult evaluateCastAttempt(
+            BridgeConfig.ResourceMode mode,
+            boolean isMagicSchool,
+            float currentMana,
+            float manaCost,
+            boolean playerHasRunes
+    ) {
+        if (mode == BridgeConfig.ResourceMode.DISABLED) {
+            return ManaPaymentResult.DISABLED;
+        }
+        if (!isMagicSchool) {
+            return ManaPaymentResult.BYPASSED_NON_MAGIC;
+        }
+        if (currentMana >= manaCost) {
+            return mode == BridgeConfig.ResourceMode.HYBRID_DISCOUNT
+                    ? ManaPaymentResult.PAID_BY_MANA_HYBRID
+                    : ManaPaymentResult.PAID_BY_MANA_WAIVE_RUNES;
+        }
+        if (mode == BridgeConfig.ResourceMode.MANA_FIRST_WAIVE_RUNES && playerHasRunes) {
+            return ManaPaymentResult.FALLBACK_TO_RUNES;
+        }
+        return ManaPaymentResult.DENIED_INSUFFICIENT_MANA;
     }
 
     /**
@@ -59,28 +133,15 @@ public final class SpellEngineManaBridge {
             boolean playerHasRunes
     ) {
         BridgeConfig.ResourceMode mode = BridgeConfig.RESOURCE_MODE.get();
-        if (mode == BridgeConfig.ResourceMode.DISABLED) {
-            return ManaPaymentResult.DISABLED;
-        }
-        if (!ManaCostCalculator.isBridgedMagicSchool(schoolId)) {
-            return ManaPaymentResult.BYPASSED_NON_MAGIC;
-        }
-
+        boolean isMagic = ManaCostCalculator.isBridgedMagicSchool(schoolId);
         float manaCost = ManaCostCalculator.calculateCastCost(runeCount, castDurationSeconds, mode);
         float currentMana = MagicData.getPlayerMagicData(player).getMana();
 
-        if (currentMana >= manaCost) {
-            return mode == BridgeConfig.ResourceMode.HYBRID_DISCOUNT
-                    ? ManaPaymentResult.PAID_BY_MANA_HYBRID
-                    : ManaPaymentResult.PAID_BY_MANA_WAIVE_RUNES;
+        ManaPaymentResult result = evaluateCastAttempt(mode, isMagic, currentMana, manaCost, playerHasRunes);
+        if (result == ManaPaymentResult.DENIED_INSUFFICIENT_MANA) {
+            sendNotEnoughManaMessage(player, manaCost);
         }
-
-        if (mode == BridgeConfig.ResourceMode.MANA_FIRST_WAIVE_RUNES && playerHasRunes) {
-            return ManaPaymentResult.FALLBACK_TO_RUNES;
-        }
-
-        sendNotEnoughManaMessage(player, manaCost);
-        return ManaPaymentResult.DENIED_INSUFFICIENT_MANA;
+        return result;
     }
 
     /**

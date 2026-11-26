@@ -6,7 +6,9 @@ import io.redspace.ironsspellbooks.api.events.SpellOnCastEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.spell_engine.internals.SpellTriggers;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,31 +35,40 @@ public final class CrossTriggerBridge {
 
         long now = player.level().getGameTime();
         long cooldown = BridgeConfig.CROSS_TRIGGER_COOLDOWN_TICKS.get();
-        Long last = LAST_TRIGGER_GAME_TIME.get(player.getUUID());
-        if (last != null && (now - last) < cooldown) {
+        if (!shouldAllowTrigger(player.getUUID(), now, cooldown)) {
             return;
         }
-        LAST_TRIGGER_GAME_TIME.put(player.getUUID(), now);
 
         dispatchSpellEngineCastTrigger(player, event);
     }
 
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        LAST_TRIGGER_GAME_TIME.remove(event.getEntity().getUUID());
+        clearPlayer(event.getEntity().getUUID());
     }
 
-    /**
-     * Evaluates Spell Engine {@code SPELL_CAST} passive triggers for the casting player.
-     *
-     * <p>TODO: Invoke Spell Engine's {@code TriggerHelper.processTriggers(...)} (or equivalent
-     * 1.10.9+1.21.1 trigger API) once the Spell Engine dependency jar is resolved in Gradle.
-     */
+    public static boolean shouldAllowTrigger(UUID playerId, long gameTime, long cooldownTicks) {
+        Long last = LAST_TRIGGER_GAME_TIME.get(playerId);
+        if (last != null && (gameTime - last) < cooldownTicks) {
+            return false;
+        }
+        LAST_TRIGGER_GAME_TIME.put(playerId, gameTime);
+        return true;
+    }
+
+    public static void clearPlayer(UUID playerId) {
+        LAST_TRIGGER_GAME_TIME.remove(playerId);
+    }
+
     private static void dispatchSpellEngineCastTrigger(ServerPlayer player, SpellOnCastEvent event) {
+        if (player == null) {
+            return;
+        }
         IronsRpgBridgeMod.LOGGER.trace(
                 "Cross-triggering Spell Engine SPELL_CAST passives for {} (Iron's spell={})",
                 player.getGameProfile().getName(),
                 event.getSpellId()
         );
+        SpellTriggers.onSpellCast(player, null, List.of());
     }
 }
