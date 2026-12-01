@@ -26,7 +26,7 @@ public final class IronsRpgBridgeMod {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public IronsRpgBridgeMod(IEventBus modEventBus, ModContainer modContainer) {
-        modContainer.registerConfig(ModConfig.Type.SERVER, BridgeConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.COMMON, BridgeConfig.SPEC);
 
         modEventBus.addListener(this::onCommonSetup);
 
@@ -35,6 +35,7 @@ public final class IronsRpgBridgeMod {
         gameBus.register(CritBridgeHandler.class);
         gameBus.register(ResistBridgeHandler.class);
         gameBus.register(CrossTriggerBridge.class);
+        gameBus.register(SpellEngineManaBridge.class);
 
         if (FMLEnvironment.dist == Dist.CLIENT) {
             gameBus.register(TooltipManaOverlay.class);

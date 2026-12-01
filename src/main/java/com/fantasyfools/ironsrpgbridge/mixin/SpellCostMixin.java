@@ -2,6 +2,7 @@ package com.fantasyfools.ironsrpgbridge.mixin;
 
 import com.fantasyfools.ironsrpgbridge.bridge.mana.ManaCostCalculator;
 import com.fantasyfools.ironsrpgbridge.bridge.mana.SpellEngineManaBridge;
+import com.fantasyfools.ironsrpgbridge.client.ClientManaAccess;
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import net.minecraft.resources.ResourceLocation;
@@ -33,7 +34,7 @@ public abstract class SpellCostMixin {
             ItemStack casterStack,
             CallbackInfoReturnable<Ammo.Result> cir
     ) {
-        if (!(player instanceof ServerPlayer serverPlayer) || spell == null) {
+        if (player == null || spell == null) {
             return;
         }
         BridgeConfig.ResourceMode mode = BridgeConfig.RESOURCE_MODE.get();
@@ -50,7 +51,15 @@ public abstract class SpellCostMixin {
         int runeCount = SpellEngineManaBridge.extractRuneCount(spell);
         float castDuration = SpellEngineManaBridge.extractCastDuration(spell);
         float manaCost = ManaCostCalculator.calculateCastCost(runeCount, castDuration, mode);
-        float currentMana = MagicData.getPlayerMagicData(serverPlayer).getMana();
+
+        float currentMana;
+        if (player instanceof ServerPlayer serverPlayer) {
+            currentMana = MagicData.getPlayerMagicData(serverPlayer).getMana();
+        } else if (player.level().isClientSide()) {
+            currentMana = ClientManaAccess.getPlayerMana();
+        } else {
+            return;
+        }
 
         if (currentMana >= manaCost) {
             cir.setReturnValue(new Ammo.Result(true, null, 0, List.of()));

@@ -8,10 +8,14 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.spell_engine.api.spell.Spell;
 import net.spell_engine.api.spell.event.SpellEvents;
+import net.spell_engine.internals.SpellParameters;
 import net.spell_engine.internals.casting.SpellCast;
+import net.spell_engine.internals.casting.SpellCaster;
 import net.spell_engine.internals.cost.Ammo;
 
 /**
@@ -162,7 +166,13 @@ public final class SpellEngineManaBridge {
 
         float manaCost = ManaCostCalculator.calculateCastCost(runeCount, castDurationSeconds, mode);
         MagicData magicData = MagicData.getPlayerMagicData(player);
-        if (magicData.getMana() < manaCost) {
+        float currentMana = magicData.getMana();
+        if (currentMana < manaCost) {
+            if ((mode == BridgeConfig.ResourceMode.MANA_ONLY || mode == BridgeConfig.ResourceMode.HYBRID_DISCOUNT)
+                    && currentMana > 0.0F) {
+                magicData.addMana(-currentMana);
+                syncMana(player, magicData);
+            }
             return false;
         }
 
@@ -171,6 +181,28 @@ public final class SpellEngineManaBridge {
 
         return mode == BridgeConfig.ResourceMode.MANA_FIRST_WAIVE_RUNES
                 || mode == BridgeConfig.ResourceMode.MANA_ONLY;
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
+        if (!(serverPlayer instanceof SpellCaster.Player caster)) {
+            return;
+        }
+        SpellCast.Process process = caster.getSpellCastProcess();
+        if (process == null) {
+            return;
+        }
+        Spell spell = process.spell().value();
+        if (!SpellParameters.isChanneled(spell)) {
+            return;
+        }
+        ResourceLocation schoolId = extractSchoolId(spell);
+        if (!tryDrainChannelMana(serverPlayer, schoolId)) {
+            caster.getInteractor().requestClear();
+        }
     }
 
     /**
@@ -191,6 +223,7 @@ public final class SpellEngineManaBridge {
 
         MagicData magicData = MagicData.getPlayerMagicData(player);
         if (magicData.getMana() < tickCost) {
+            syncMana(player, magicData);
             sendNotEnoughManaMessage(player, tickCost);
             return false;
         }

@@ -1,6 +1,5 @@
 package com.fantasyfools.ironsrpgbridge.client;
 
-import com.fantasyfools.ironsrpgbridge.bridge.mana.ManaCostCalculator;
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentType;
@@ -34,13 +33,6 @@ public final class TooltipManaOverlay {
         if (!hasSpellEngineContainer(stack)) {
             return;
         }
-
-        // Baseline estimated cost for a 1-rune, 1s spell; per-spell exact costs can be refined in SpellTooltipMixin.
-        float sampleCost = ManaCostCalculator.calculateCastCost(1, 1.0F, mode);
-        event.getToolTip().add(
-                Component.translatable("tooltip.irons_rpg_bridge.mana_cost", String.format("%.0f", sampleCost))
-                        .withStyle(ChatFormatting.AQUA)
-        );
 
         if (mode == BridgeConfig.ResourceMode.MANA_FIRST_WAIVE_RUNES) {
             event.getToolTip().add(

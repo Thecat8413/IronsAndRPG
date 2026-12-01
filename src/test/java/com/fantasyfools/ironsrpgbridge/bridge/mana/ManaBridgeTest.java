@@ -19,12 +19,12 @@ class ManaBridgeTest {
             "spell_power:healing",
             "spell_power:lightning",
             "spell_power:soul",
-            "more_spell_attributes:blood",
-            "more_spell_attributes:corruption",
-            "more_spell_attributes:nature",
-            "more_spell_attributes:sound",
-            "more_spell_attributes:water",
-            "more_spell_attributes:wind"
+            "spell_power:blood_element",
+            "spell_power:corruption_element",
+            "spell_power:nature_element",
+            "spell_power:sound_element",
+            "spell_power:water_element",
+            "spell_power:wind_element"
     );
 
     @Test

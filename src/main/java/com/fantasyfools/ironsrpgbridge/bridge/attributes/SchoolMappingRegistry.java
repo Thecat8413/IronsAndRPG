@@ -80,15 +80,15 @@ public final class SchoolMappingRegistry {
         registerMapping("soul_eldritch", "spell_power:soul", "irons_spellbooks:eldritch_spell_power", 0.5);
         registerMapping("soul_blood", "spell_power:soul", "irons_spellbooks:blood_spell_power", 0.5);
 
-        // Optional / soft-supported addon mappings
-        registerMapping("blood", "more_spell_attributes:blood", "irons_spellbooks:blood_spell_power", 1.0);
-        registerMapping("nature", "more_spell_attributes:nature", "irons_spellbooks:nature_spell_power", 1.0);
-        registerMapping("wind", "more_spell_attributes:wind", "wind_spellbooks:wind_spell_power", 1.0);
-        registerMapping("water", "more_spell_attributes:water", "cataclysm_spellbooks:abyssal_spell_power", 0.75);
+        // Optional / soft-supported addon mappings (More Spell Attributes registers under spell_power:*_element)
+        registerMapping("blood", "spell_power:blood_element", "irons_spellbooks:blood_spell_power", 1.0);
+        registerMapping("nature", "spell_power:nature_element", "irons_spellbooks:nature_spell_power", 1.0);
+        registerMapping("wind", "spell_power:wind_element", "wind_spellbooks:wind_spell_power", 1.0);
+        registerMapping("water", "spell_power:water_element", "cataclysm_spellbooks:abyssal_spell_power", 0.75);
 
         String soundTarget = BridgeConfig.SOUND_ATTRIBUTE_IRONS_TARGET.get();
         if (soundTarget != null && !soundTarget.isBlank()) {
-            registerMapping("sound", "more_spell_attributes:sound", soundTarget.trim(), 0.75);
+            registerMapping("sound", "spell_power:sound_element", soundTarget.trim(), 0.75);
         }
 
         // School-specific magic resistances for Tier 1 resist parity
