@@ -2,6 +2,7 @@ package com.fantasyfools.ironsrpgbridge.bridge.combat;
 
 import com.fantasyfools.ironsrpgbridge.bridge.attributes.SchoolMappingRegistry;
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
+import com.fantasyfools.ironsrpgbridge.diag.DiagLog;
 import io.redspace.ironsspellbooks.api.events.SpellDamageEvent;
 import io.redspace.ironsspellbooks.api.events.SpellHealEvent;
 import net.minecraft.core.Holder;
@@ -36,16 +37,25 @@ public final class CritBridgeHandler {
         }
 
         double critChance = readCritChance(caster);
-        if (critChance <= 0.0 || caster.getRandom().nextDouble() >= critChance) {
+        double roll = caster.getRandom().nextDouble();
+        if (critChance <= 0.0 || roll >= critChance) {
+            DiagLog.info("CRIT", "SpellDamage no-crit caster={} dmg={} critChance={} roll={}",
+                    caster.getScoreboardName(), event.getAmount(), critChance, roll);
             return;
         }
 
         double critMultiplier = readCritDamageMultiplier(caster);
         if (critMultiplier <= 1.0) {
+            DiagLog.info("CRIT", "SpellDamage crit skipped (mult<=1) caster={} critChance={} mult={}",
+                    caster.getScoreboardName(), critChance, critMultiplier);
             return;
         }
 
-        event.setAmount(calculateCritDamage(event.getAmount(), critMultiplier));
+        float before = event.getAmount();
+        float after = calculateCritDamage(before, critMultiplier);
+        event.setAmount(after);
+        DiagLog.info("CRIT", "SpellDamage CRIT! caster={} target={} dmg {} -> {} (chance={}, mult={})",
+                caster.getScoreboardName(), event.getEntity().getScoreboardName(), before, after, critChance, critMultiplier);
         spawnCritFeedback(event.getEntity());
     }
 
@@ -60,7 +70,10 @@ public final class CritBridgeHandler {
         }
 
         double critChance = readCritChance(caster);
-        if (critChance <= 0.0 || caster.getRandom().nextDouble() >= critChance) {
+        double roll = caster.getRandom().nextDouble();
+        if (critChance <= 0.0 || roll >= critChance) {
+            DiagLog.info("CRIT", "SpellHeal no-crit caster={} heal={} critChance={} roll={}",
+                    caster.getScoreboardName(), event.getHealAmount(), critChance, roll);
             return;
         }
 
@@ -74,6 +87,8 @@ public final class CritBridgeHandler {
         if (bonusHeal > 0.0F) {
             target.heal(bonusHeal);
         }
+        DiagLog.info("CRIT", "SpellHeal CRIT! caster={} target={} baseHeal={} bonusHeal={} (chance={}, mult={})",
+                caster.getScoreboardName(), target.getScoreboardName(), event.getHealAmount(), bonusHeal, critChance, critMultiplier);
         spawnCritFeedback(target);
     }
 

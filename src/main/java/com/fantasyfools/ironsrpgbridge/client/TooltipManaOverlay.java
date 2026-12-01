@@ -1,6 +1,7 @@
 package com.fantasyfools.ironsrpgbridge.client;
 
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
+import com.fantasyfools.ironsrpgbridge.diag.DiagLog;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,6 +34,8 @@ public final class TooltipManaOverlay {
         if (!hasSpellEngineContainer(stack)) {
             return;
         }
+        DiagLog.once("tooltip_overlay_active", "TOOLTIP",
+                "TooltipManaOverlay ACTIVE on item={} (mode={})", stack.getItem(), mode);
 
         if (mode == BridgeConfig.ResourceMode.MANA_FIRST_WAIVE_RUNES) {
             event.getToolTip().add(

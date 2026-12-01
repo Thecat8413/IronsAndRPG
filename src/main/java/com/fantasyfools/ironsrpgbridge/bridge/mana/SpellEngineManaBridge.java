@@ -2,6 +2,7 @@ package com.fantasyfools.ironsrpgbridge.bridge.mana;
 
 import com.fantasyfools.ironsrpgbridge.IronsRpgBridgeMod;
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
+import com.fantasyfools.ironsrpgbridge.diag.DiagLog;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.network.SyncManaPacket;
 import net.minecraft.ChatFormatting;
@@ -50,9 +51,14 @@ public final class SpellEngineManaBridge {
     public static void registerHooks() {
         SpellEvents.CASTING_ATTEMPT.POST.register(args -> {
             if (!(args.caster() instanceof ServerPlayer serverPlayer)) {
+                if (DiagLog.isVerboseTickEnabled()) {
+                    DiagLog.info("MANA", "CASTING_ATTEMPT.POST ignored non-ServerPlayer caster={}",
+                            args.caster() != null ? args.caster().getClass().getSimpleName() : "null");
+                }
                 return null;
             }
             Spell spell = args.spell().value();
+            ResourceLocation spellId = args.spell().unwrapKey().map(k -> k.location()).orElse(null);
             ResourceLocation schoolId = extractSchoolId(spell);
             int runeCount = extractRuneCount(spell);
             float castDuration = extractCastDuration(spell);
@@ -60,6 +66,8 @@ public final class SpellEngineManaBridge {
             boolean playerHasRunes = Ammo.ammoForSpell(serverPlayer, spell, args.itemStack()).satisfied();
             ManaPaymentResult result = evaluateCastAttempt(
                     serverPlayer, schoolId, runeCount, castDuration, playerHasRunes);
+            DiagLog.info("MANA", "CASTING_ATTEMPT.POST player={} spell={} school={} runes={} dur={}s hasRunes={} -> {}",
+                    serverPlayer.getScoreboardName(), spellId, schoolId, runeCount, castDuration, playerHasRunes, result);
             if (result == ManaPaymentResult.DENIED_INSUFFICIENT_MANA) {
                 return SpellCast.Attempt.none();
             }
@@ -71,15 +79,16 @@ public final class SpellEngineManaBridge {
                 return;
             }
             Spell spell = args.spell().value();
-            consumeManaForCast(
-                    serverPlayer,
-                    extractSchoolId(spell),
-                    extractRuneCount(spell),
-                    extractCastDuration(spell)
-            );
+            ResourceLocation spellId = args.spell().unwrapKey().map(k -> k.location()).orElse(null);
+            ResourceLocation schoolId = extractSchoolId(spell);
+            int runeCount = extractRuneCount(spell);
+            float castDuration = extractCastDuration(spell);
+            boolean waived = consumeManaForCast(serverPlayer, schoolId, runeCount, castDuration);
+            DiagLog.info("MANA", "COST_CONSUME player={} spell={} school={} runes={} dur={}s -> waivedRunes={}",
+                    serverPlayer.getScoreboardName(), spellId, schoolId, runeCount, castDuration, waived);
         });
 
-        IronsRpgBridgeMod.LOGGER.debug("SpellEngineManaBridge hooks registered (mode={})",
+        DiagLog.info("MANA", "SpellEngineManaBridge hooks registered (CASTING_ATTEMPT.POST + COST_CONSUME, mode={})",
                 BridgeConfig.RESOURCE_MODE.get());
     }
 
@@ -161,6 +170,8 @@ public final class SpellEngineManaBridge {
     ) {
         BridgeConfig.ResourceMode mode = BridgeConfig.RESOURCE_MODE.get();
         if (mode == BridgeConfig.ResourceMode.DISABLED || !ManaCostCalculator.isBridgedMagicSchool(schoolId)) {
+            DiagLog.info("MANA", "consumeManaForCast skipped player={} school={} mode={} bridged={}",
+                    player.getScoreboardName(), schoolId, mode, ManaCostCalculator.isBridgedMagicSchool(schoolId));
             return false;
         }
 
@@ -168,6 +179,8 @@ public final class SpellEngineManaBridge {
         MagicData magicData = MagicData.getPlayerMagicData(player);
         float currentMana = magicData.getMana();
         if (currentMana < manaCost) {
+            DiagLog.info("MANA", "consumeManaForCast insufficient mana player={} school={} mana={} cost={} mode={}",
+                    player.getScoreboardName(), schoolId, currentMana, manaCost, mode);
             if ((mode == BridgeConfig.ResourceMode.MANA_ONLY || mode == BridgeConfig.ResourceMode.HYBRID_DISCOUNT)
                     && currentMana > 0.0F) {
                 magicData.addMana(-currentMana);
@@ -178,6 +191,8 @@ public final class SpellEngineManaBridge {
 
         magicData.addMana(-manaCost);
         syncMana(player, magicData);
+        DiagLog.info("MANA", "consumeManaForCast DEDUCTED player={} school={} cost={} mana {} -> {}",
+                player.getScoreboardName(), schoolId, manaCost, currentMana, magicData.getMana());
 
         return mode == BridgeConfig.ResourceMode.MANA_FIRST_WAIVE_RUNES
                 || mode == BridgeConfig.ResourceMode.MANA_ONLY;
@@ -189,6 +204,9 @@ public final class SpellEngineManaBridge {
             return;
         }
         if (!(serverPlayer instanceof SpellCaster.Player caster)) {
+            DiagLog.once("not_spell_caster_player", "MANA",
+                    "ServerPlayer does NOT implement SpellCaster.Player ({}); channeling drain inactive!",
+                    serverPlayer.getClass().getName());
             return;
         }
         SpellCast.Process process = caster.getSpellCastProcess();
@@ -201,6 +219,8 @@ public final class SpellEngineManaBridge {
         }
         ResourceLocation schoolId = extractSchoolId(spell);
         if (!tryDrainChannelMana(serverPlayer, schoolId)) {
+            DiagLog.info("MANA", "Channel depleted -> requestClear() for player={} school={}",
+                    serverPlayer.getScoreboardName(), schoolId);
             caster.getInteractor().requestClear();
         }
     }

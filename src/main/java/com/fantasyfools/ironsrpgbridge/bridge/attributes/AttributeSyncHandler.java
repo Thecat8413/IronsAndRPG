@@ -2,6 +2,7 @@ package com.fantasyfools.ironsrpgbridge.bridge.attributes;
 
 import com.fantasyfools.ironsrpgbridge.IronsRpgBridgeMod;
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
+import com.fantasyfools.ironsrpgbridge.diag.DiagLog;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
@@ -50,6 +51,8 @@ public final class AttributeSyncHandler {
     @SubscribeEvent
     public static void onEquipmentChange(LivingEquipmentChangeEvent event) {
         if (event.getEntity() instanceof Player player && !player.level().isClientSide()) {
+            DiagLog.info("ATTR-SYNC", "Equipment changed on {} (slot={}), forcing sync",
+                    player.getScoreboardName(), event.getSlot().getName());
             syncEntity(player, true);
         }
     }
@@ -57,6 +60,7 @@ public final class AttributeSyncHandler {
     @SubscribeEvent
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!event.getEntity().level().isClientSide()) {
+            DiagLog.info("ATTR-SYNC", "Player login: {}, forcing sync", event.getEntity().getScoreboardName());
             syncEntity(event.getEntity(), true);
         }
     }
@@ -64,6 +68,7 @@ public final class AttributeSyncHandler {
     @SubscribeEvent
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (!event.getEntity().level().isClientSide()) {
+            DiagLog.info("ATTR-SYNC", "Player respawn: {}, forcing sync", event.getEntity().getScoreboardName());
             syncEntity(event.getEntity(), true);
         }
     }
@@ -88,15 +93,22 @@ public final class AttributeSyncHandler {
 
     public static void syncEntity(LivingEntity entity, boolean force) {
         if (!BridgeConfig.ENABLE_ATTRIBUTE_BRIDGE.get()) {
+            DiagLog.once("attr_bridge_disabled", "ATTR-SYNC", "Attribute bridge is disabled via config; clearing modifiers");
             clearAllBridgedModifiers(entity);
             return;
         }
 
         int rawHash = computeRawAttributeHash(entity);
-        if (!force && Integer.valueOf(rawHash).equals(LAST_RAW_HASH.get(entity.getUUID()))) {
+        Integer previousHash = LAST_RAW_HASH.get(entity.getUUID());
+        if (!force && Integer.valueOf(rawHash).equals(previousHash)) {
+            if (DiagLog.isVerboseTickEnabled()) {
+                DiagLog.info("ATTR-SYNC", "Tick skip (unchanged hash={}) for {}", rawHash, entity.getScoreboardName());
+            }
             return;
         }
         LAST_RAW_HASH.put(entity.getUUID(), rawHash);
+        DiagLog.info("ATTR-SYNC", "Syncing {} (force={}, hash {} -> {}, mappings={})",
+                entity.getScoreboardName(), force, previousHash, rawHash, SchoolMappingRegistry.getMappings().size());
 
         syncSchoolPowerAttributes(entity);
         syncHasteAttributes(entity);
@@ -118,6 +130,11 @@ public final class AttributeSyncHandler {
 
             double toIrons = computeSpellPowerToIronsBonus(rawSp, spToIronsRatio, mapping.weight(), Double.MAX_VALUE);
             double toSp = computeIronsToSpellPowerBonus(rawIrons, ironsToSpRatio, mapping.weight());
+
+            if (rawSp > 1.0e-5 || Math.abs(rawIrons - 1.0) > 1.0e-5) {
+                DiagLog.info("ATTR-SYNC", "  school '{}': rawSp={} -> toIrons={}, rawIrons={} -> toSp={} (weight={})",
+                        mapping.key(), rawSp, toIrons, rawIrons, toSp, mapping.weight());
+            }
 
             ironsBonuses.merge(mapping.ironsAttr(), toIrons, Double::sum);
             spellPowerBonuses.merge(mapping.spellPowerAttr(), toSp, Double::sum);
@@ -274,12 +291,15 @@ public final class AttributeSyncHandler {
     ) {
         AttributeInstance instance = entity.getAttribute(attr);
         if (instance == null) {
+            DiagLog.warn("ATTR-SYNC", "  MISSING AttributeInstance on {} for {} (modId={}, amount={})",
+                    entity.getScoreboardName(), sanitizeAttrKey(attr), modId, amount);
             return;
         }
         AttributeModifier existing = instance.getModifier(modId);
         if (Math.abs(amount) < 1.0e-5) {
             if (existing != null) {
                 instance.removeModifier(modId);
+                DiagLog.info("ATTR-SYNC", "  REMOVED {} on {} (was {})", modId, sanitizeAttrKey(attr), existing.amount());
             }
             return;
         }
@@ -287,6 +307,8 @@ public final class AttributeSyncHandler {
             return;
         }
         instance.addOrUpdateTransientModifier(new AttributeModifier(modId, amount, operation));
+        DiagLog.info("ATTR-SYNC", "  APPLIED {} = {} ({}) on {} (newValue={})",
+                modId, amount, operation, sanitizeAttrKey(attr), instance.getValue());
     }
 
     private static void clearAllBridgedModifiers(LivingEntity entity) {

@@ -2,6 +2,7 @@ package com.fantasyfools.ironsrpgbridge.bridge.attributes;
 
 import com.fantasyfools.ironsrpgbridge.IronsRpgBridgeMod;
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
+import com.fantasyfools.ironsrpgbridge.diag.DiagLog;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -13,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Soft-lookup registry mapping Spell Power school attributes to Iron's Spells school attributes.
@@ -51,14 +53,14 @@ public final class SchoolMappingRegistry {
         SCHOOL_RESIST_ATTRS.clear();
 
         // Utility attributes
-        ironsGeneralSpellPower = lookup("irons_spellbooks:spell_power").orElse(null);
-        ironsCastTimeReduction = lookup("irons_spellbooks:cast_time_reduction").orElse(null);
-        ironsCooldownReduction = lookup("irons_spellbooks:cooldown_reduction").orElse(null);
-        ironsSpellResist = lookup("irons_spellbooks:spell_resist").orElse(null);
+        ironsGeneralSpellPower = lookupAndLog("utility", "irons_spellbooks:spell_power").orElse(null);
+        ironsCastTimeReduction = lookupAndLog("utility", "irons_spellbooks:cast_time_reduction").orElse(null);
+        ironsCooldownReduction = lookupAndLog("utility", "irons_spellbooks:cooldown_reduction").orElse(null);
+        ironsSpellResist = lookupAndLog("utility", "irons_spellbooks:spell_resist").orElse(null);
 
-        spellPowerHaste = lookup("spell_power:haste").orElse(null);
-        spellPowerCritChance = lookup("spell_power:critical_chance").orElse(null);
-        spellPowerCritDamage = lookup("spell_power:critical_damage").orElse(null);
+        spellPowerHaste = lookupAndLog("utility", "spell_power:haste").orElse(null);
+        spellPowerCritChance = lookupAndLog("utility", "spell_power:critical_chance").orElse(null);
+        spellPowerCritDamage = lookupAndLog("utility", "spell_power:critical_damage").orElse(null);
 
         // Core Spell Power schools (receive distributed general irons_spellbooks:spell_power)
         registerCoreSpellPower("spell_power:fire");
@@ -102,10 +104,46 @@ public final class SchoolMappingRegistry {
         registerResist("soul", "irons_spellbooks:eldritch_magic_resist");
         registerResist("blood", "irons_spellbooks:blood_magic_resist");
         registerResist("nature", "irons_spellbooks:nature_magic_resist");
+
+        // Dump all relevant magic attributes in registry so missing/renamed IDs are immediately obvious
+        dumpMagicRegistryAttributes();
+    }
+
+    private static Optional<Holder<Attribute>> lookupAndLog(String kind, String attrId) {
+        Optional<Holder<Attribute>> found = lookup(attrId);
+        if (found.isPresent()) {
+            DiagLog.info("REGISTRY", "{} attr FOUND: {} (default={})", kind, attrId, found.get().value().getDefaultValue());
+        } else {
+            DiagLog.warn("REGISTRY", "{} attr MISSING: {}", kind, attrId);
+        }
+        return found;
+    }
+
+    private static void dumpMagicRegistryAttributes() {
+        Set<String> namespaces = Set.of(
+                "spell_power",
+                "spell_engine",
+                "irons_spellbooks",
+                "more_spell_attributes",
+                "wind_spellbooks",
+                "cataclysm_spellbooks"
+        );
+        List<String> discovered = BuiltInRegistries.ATTRIBUTE.keySet().stream()
+                .filter(id -> namespaces.contains(id.getNamespace()))
+                .map(ResourceLocation::toString)
+                .sorted()
+                .toList();
+        DiagLog.info("REGISTRY", "Discovered {} magic attributes in BuiltInRegistries.ATTRIBUTE: {}",
+                discovered.size(), discovered);
     }
 
     private static void registerCoreSpellPower(String attrId) {
-        lookup(attrId).ifPresent(CORE_SPELL_POWER_ATTRS::add);
+        Optional<Holder<Attribute>> found = lookup(attrId);
+        if (found.isPresent()) {
+            CORE_SPELL_POWER_ATTRS.add(found.get());
+        } else {
+            DiagLog.warn("REGISTRY", "Core Spell Power attr MISSING: {}", attrId);
+        }
     }
 
     private static void registerMapping(String key, String spellPowerId, String ironsId, double weight) {
@@ -113,14 +151,22 @@ public final class SchoolMappingRegistry {
         Optional<Holder<Attribute>> irons = lookup(ironsId);
         if (sp.isPresent() && irons.isPresent()) {
             MAPPINGS.add(new SchoolMapping(key, sp.get(), irons.get(), weight));
+            DiagLog.info("REGISTRY", "Mapping REGISTERED '{}': {} (default={}) <-> {} (default={}), weight={}",
+                    key, spellPowerId, sp.get().value().getDefaultValue(),
+                    ironsId, irons.get().value().getDefaultValue(), weight);
         } else {
-            IronsRpgBridgeMod.LOGGER.debug("Skipping optional school mapping '{}' ({} <-> {}): attribute not present",
-                    key, spellPowerId, ironsId);
+            DiagLog.warn("REGISTRY", "Mapping SKIPPED '{}': {} (present={}) <-> {} (present={})",
+                    key, spellPowerId, sp.isPresent(), ironsId, irons.isPresent());
         }
     }
 
     private static void registerResist(String schoolKey, String resistAttrId) {
-        lookup(resistAttrId).ifPresent(holder -> SCHOOL_RESIST_ATTRS.put(schoolKey, holder));
+        Optional<Holder<Attribute>> found = lookup(resistAttrId);
+        if (found.isPresent()) {
+            SCHOOL_RESIST_ATTRS.put(schoolKey, found.get());
+        } else {
+            DiagLog.warn("REGISTRY", "School resist attr MISSING for '{}': {}", schoolKey, resistAttrId);
+        }
     }
 
     public static Optional<Holder<Attribute>> lookup(String id) {
@@ -141,6 +187,10 @@ public final class SchoolMappingRegistry {
 
     public static Optional<Holder<Attribute>> getSchoolResistAttr(String schoolKey) {
         return Optional.ofNullable(SCHOOL_RESIST_ATTRS.get(schoolKey));
+    }
+
+    public static int getSchoolResistCount() {
+        return SCHOOL_RESIST_ATTRS.size();
     }
 
     public static Optional<Holder<Attribute>> getIronsGeneralSpellPower() {

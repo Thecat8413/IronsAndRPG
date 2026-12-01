@@ -2,6 +2,7 @@ package com.fantasyfools.ironsrpgbridge.bridge.triggers;
 
 import com.fantasyfools.ironsrpgbridge.IronsRpgBridgeMod;
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
+import com.fantasyfools.ironsrpgbridge.diag.DiagLog;
 import io.redspace.ironsspellbooks.api.events.SpellOnCastEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -36,9 +37,13 @@ public final class CrossTriggerBridge {
         long now = player.level().getGameTime();
         long cooldown = BridgeConfig.CROSS_TRIGGER_COOLDOWN_TICKS.get();
         if (!shouldAllowTrigger(player.getUUID(), now, cooldown)) {
+            DiagLog.info("TRIGGER", "SpellOnCastEvent cooldown-blocked player={} spell={} gameTime={} cd={}",
+                    player.getScoreboardName(), event.getSpellId(), now, cooldown);
             return;
         }
 
+        DiagLog.info("TRIGGER", "SpellOnCastEvent -> SpellTriggers.onSpellCast player={} spell={}",
+                player.getScoreboardName(), event.getSpellId());
         dispatchSpellEngineCastTrigger(player, event);
     }
 

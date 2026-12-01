@@ -2,6 +2,7 @@ package com.fantasyfools.ironsrpgbridge.bridge.combat;
 
 import com.fantasyfools.ironsrpgbridge.bridge.attributes.SchoolMappingRegistry;
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
+import com.fantasyfools.ironsrpgbridge.diag.DiagLog;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -47,8 +48,12 @@ public final class ResistBridgeHandler {
         double schoolResist = resolveSchoolResist(target, source);
         double maxReduction = BridgeConfig.MAX_MAGIC_RESIST_REDUCTION.get();
 
-        float adjusted = calculateResistedDamage(event.getAmount(), generalResist, schoolResist, maxReduction);
-        if (adjusted != event.getAmount()) {
+        float before = event.getAmount();
+        float adjusted = calculateResistedDamage(before, generalResist, schoolResist, maxReduction);
+        String dmgType = source.typeHolder().unwrapKey().map(k -> k.location().toString()).orElse("unknown");
+        DiagLog.info("RESIST", "SpellEngine magic dmg target={} type={} dmg {} -> {} (genResist={}, schoolResist={}, maxRed={})",
+                target.getScoreboardName(), dmgType, before, adjusted, generalResist, schoolResist, maxReduction);
+        if (adjusted != before) {
             event.setAmount(adjusted);
         }
     }

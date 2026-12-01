@@ -3,6 +3,7 @@ package com.fantasyfools.ironsrpgbridge.mixin;
 import com.fantasyfools.ironsrpgbridge.bridge.mana.ManaCostCalculator;
 import com.fantasyfools.ironsrpgbridge.bridge.mana.SpellEngineManaBridge;
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
+import com.fantasyfools.ironsrpgbridge.diag.DiagLog;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -39,6 +40,8 @@ public abstract class SpellTooltipMixin {
         if (spellEntry == null || lines == null) {
             return;
         }
+        DiagLog.once("mixin_spell_tooltip", "MIXIN", "SpellTooltipMixin is ACTIVE on SpellTooltip.addSpellDetails");
+
         BridgeConfig.ResourceMode mode = BridgeConfig.RESOURCE_MODE.get();
         if (mode == BridgeConfig.ResourceMode.DISABLED) {
             return;

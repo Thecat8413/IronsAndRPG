@@ -37,6 +37,10 @@ public final class BridgeConfig {
     public static final ModConfigSpec.BooleanValue ALLOW_IRONS_CASTS_TO_PROC_SPELL_ENGINE_PASSIVES;
     public static final ModConfigSpec.IntValue CROSS_TRIGGER_COOLDOWN_TICKS;
 
+    // [diagnostics]
+    public static final ModConfigSpec.BooleanValue ENABLE_DIAGNOSTIC_LOGGING;
+    public static final ModConfigSpec.BooleanValue LOG_VERBOSE_TICKS;
+
     public enum ResourceMode {
         MANA_FIRST_WAIVE_RUNES,
         MANA_ONLY,
@@ -143,6 +147,15 @@ public final class BridgeConfig {
         CROSS_TRIGGER_COOLDOWN_TICKS = builder
                 .comment("Minimum tick cooldown per player between cross-triggered Spell Engine passive evaluations.")
                 .defineInRange("crossTriggerCooldownTicks", 5, 0, 200);
+        builder.pop();
+
+        builder.push("diagnostics");
+        ENABLE_DIAGNOSTIC_LOGGING = builder
+                .comment("Emit detailed [IRB-DIAG] diagnostic logs at INFO level into latest.log for troubleshooting.")
+                .define("enableDiagnosticLogging", true);
+        LOG_VERBOSE_TICKS = builder
+                .comment("Also log no-op player tick checks and every client tooltip/ammo poll (very noisy).")
+                .define("logVerboseTicks", false);
         builder.pop();
 
         SPEC = builder.build();

@@ -4,6 +4,7 @@ import com.fantasyfools.ironsrpgbridge.bridge.mana.ManaCostCalculator;
 import com.fantasyfools.ironsrpgbridge.bridge.mana.SpellEngineManaBridge;
 import com.fantasyfools.ironsrpgbridge.client.ClientManaAccess;
 import com.fantasyfools.ironsrpgbridge.config.BridgeConfig;
+import com.fantasyfools.ironsrpgbridge.diag.DiagLog;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,6 +38,10 @@ public abstract class SpellCostMixin {
         if (player == null || spell == null) {
             return;
         }
+        String side = player.level().isClientSide() ? "CLIENT" : "SERVER";
+        DiagLog.once("mixin_spell_cost_" + side, "MIXIN",
+                "SpellCostMixin is ACTIVE on Ammo.ammoForSpell (side={})", side);
+
         BridgeConfig.ResourceMode mode = BridgeConfig.RESOURCE_MODE.get();
         if (mode != BridgeConfig.ResourceMode.MANA_FIRST_WAIVE_RUNES
                 && mode != BridgeConfig.ResourceMode.MANA_ONLY) {
@@ -45,6 +50,8 @@ public abstract class SpellCostMixin {
 
         ResourceLocation schoolId = SpellEngineManaBridge.extractSchoolId(spell);
         if (!ManaCostCalculator.isBridgedMagicSchool(schoolId)) {
+            DiagLog.rateLimited("ammo_non_bridged_" + side + "_" + schoolId, 5000L, "MIXIN",
+                    "Ammo.ammoForSpell [{}] school={} NOT in bridgedMagicSchools -> passthrough", side, schoolId);
             return;
         }
 
@@ -61,7 +68,17 @@ public abstract class SpellCostMixin {
             return;
         }
 
-        if (currentMana >= manaCost) {
+        boolean waived = currentMana >= manaCost;
+        if (!player.level().isClientSide() || DiagLog.isVerboseTickEnabled()) {
+            DiagLog.info("MIXIN", "Ammo.ammoForSpell [{}] school={} mana={} cost={} mode={} -> {}",
+                    side, schoolId, currentMana, manaCost, mode, waived ? "WAIVED_RUNES" : "PASSTHROUGH");
+        } else {
+            DiagLog.rateLimited("ammo_client_" + schoolId + "_" + waived, 2000L, "MIXIN",
+                    "Ammo.ammoForSpell [CLIENT] school={} mana={} cost={} mode={} -> {}",
+                    schoolId, currentMana, manaCost, mode, waived ? "WAIVED_RUNES" : "PASSTHROUGH");
+        }
+
+        if (waived) {
             cir.setReturnValue(new Ammo.Result(true, null, 0, List.of()));
         }
     }
