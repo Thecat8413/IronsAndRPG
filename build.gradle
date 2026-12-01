@@ -13,12 +13,28 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
 neoForge {
     version = project.neo_version
 
     parchment {
         mappingsVersion = project.parchment_mappings_version
         minecraftVersion = project.parchment_minecraft_version
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+        "${mod_id}_tests" {
+            sourceSet(sourceSets.gametest)
+        }
     }
 
     runs {
@@ -31,6 +47,13 @@ neoForge {
             server()
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = project.file('run-gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id}_tests"
+            loadedMods = [neoForge.mods."${mod_id}", neoForge.mods."${mod_id}_tests"]
         }
 
         data {
@@ -46,13 +69,8 @@ neoForge {
         }
     }
 
-    mods {
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
-        }
-    }
-
     addModdingDependenciesTo(sourceSets.test)
+    addModdingDependenciesTo(sourceSets.gametest)
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
@@ -87,6 +105,18 @@ dependencies {
 
     // Optional soft-supported addon (Modrinth ID z7YR5Db9 = more-spell-attributes)
     compileOnly "maven.modrinth:z7YR5Db9:${more_spell_attributes_version}"
+
+    // Runtime dependencies for local runs & headless gameTestServer (not shipped in jar)
+    runtimeOnly "maven.modrinth:9s6osm5g:izKINKFg" // Cloth Config API
+    runtimeOnly "maven.modrinth:8BmcQJ2H:Grwn5rUB" // GeckoLib
+    runtimeOnly "maven.modrinth:vvuO3ImH:yohfFbgD" // Curios API
+    runtimeOnly "maven.modrinth:gedNE4y2:HJZB6bmA" // playerAnimator
+    runtimeOnly "maven.modrinth:40FYwb4z:KsfI4QsR" // Caelus API
+    runtimeOnly "maven.modrinth:lP9Yrr1E:Br4oP4M6" // Runes
+    runtimeOnly "maven.modrinth:onz2NN2n:QRkmKYGJ" // Armor Model API
+    runtimeOnly "maven.modrinth:LrYZi08Q:kdWVYKdx" // Structure Pool API
+    runtimeOnly "maven.modrinth:NkGaQMDA:lxbf57N2" // Wizards (RPG Series)
+    runtimeOnly "maven.modrinth:z7YR5Db9:${more_spell_attributes_version}" // More Spell Attributes
 
     // Local Unit Testing (JUnit 5)
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'

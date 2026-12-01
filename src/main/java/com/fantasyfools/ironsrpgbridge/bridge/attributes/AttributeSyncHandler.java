@@ -127,13 +127,14 @@ public final class AttributeSyncHandler {
         for (SchoolMappingRegistry.SchoolMapping mapping : SchoolMappingRegistry.getMappings()) {
             double rawSp = getRawAttributeValue(entity, mapping.spellPowerAttr(), IS_BRIDGED_MODIFIER);
             double rawIrons = getRawAttributeValue(entity, mapping.ironsAttr(), IS_BRIDGED_MODIFIER);
+            double spBaseline = mapping.spellPowerAttr().value().getDefaultValue();
 
-            double toIrons = computeSpellPowerToIronsBonus(rawSp, spToIronsRatio, mapping.weight(), Double.MAX_VALUE);
+            double toIrons = computeSpellPowerToIronsBonus(rawSp, spBaseline, spToIronsRatio, mapping.weight(), Double.MAX_VALUE);
             double toSp = computeIronsToSpellPowerBonus(rawIrons, ironsToSpRatio, mapping.weight());
 
-            if (rawSp > 1.0e-5 || Math.abs(rawIrons - 1.0) > 1.0e-5) {
-                DiagLog.info("ATTR-SYNC", "  school '{}': rawSp={} -> toIrons={}, rawIrons={} -> toSp={} (weight={})",
-                        mapping.key(), rawSp, toIrons, rawIrons, toSp, mapping.weight());
+            if (Math.abs(rawSp - spBaseline) > 1.0e-5 || Math.abs(rawIrons - 1.0) > 1.0e-5) {
+                DiagLog.info("ATTR-SYNC", "  school '{}': rawSp={} (base={}) -> toIrons={}, rawIrons={} -> toSp={} (weight={})",
+                        mapping.key(), rawSp, spBaseline, toIrons, rawIrons, toSp, mapping.weight());
             }
 
             ironsBonuses.merge(mapping.ironsAttr(), toIrons, Double::sum);
@@ -212,7 +213,17 @@ public final class AttributeSyncHandler {
     }
 
     public static double computeSpellPowerToIronsBonus(double rawSp, double ratio, double weight, double maxCap) {
-        double raw = Math.max(0.0, rawSp) * ratio * weight;
+        return computeSpellPowerToIronsBonus(rawSp, 0.0, ratio, weight, maxCap);
+    }
+
+    public static double computeSpellPowerToIronsBonus(
+            double rawSp,
+            double spBaseline,
+            double ratio,
+            double weight,
+            double maxCap
+    ) {
+        double raw = Math.max(0.0, rawSp - spBaseline) * ratio * weight;
         return Math.min(maxCap, Math.max(0.0, raw));
     }
 

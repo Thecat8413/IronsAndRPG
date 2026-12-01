@@ -82,11 +82,15 @@ public final class SchoolMappingRegistry {
         registerMapping("soul_eldritch", "spell_power:soul", "irons_spellbooks:eldritch_spell_power", 0.5);
         registerMapping("soul_blood", "spell_power:soul", "irons_spellbooks:blood_spell_power", 0.5);
 
-        // Optional / soft-supported addon mappings (More Spell Attributes registers under spell_power:*_element)
+        // Optional / soft-supported addon mappings (More Spell Attributes + Elemental Wizards / Druids)
         registerMapping("blood", "spell_power:blood_element", "irons_spellbooks:blood_spell_power", 1.0);
         registerMapping("nature", "spell_power:nature_element", "irons_spellbooks:nature_spell_power", 1.0);
+        registerMapping("nature_rpg", "spell_power:nature", "irons_spellbooks:nature_spell_power", 1.0);
+        registerMapping("earth", "spell_power:earth", "irons_spellbooks:nature_spell_power", 0.75);
         registerMapping("wind", "spell_power:wind_element", "wind_spellbooks:wind_spell_power", 1.0);
-        registerMapping("water", "spell_power:water_element", "cataclysm_spellbooks:abyssal_spell_power", 0.75);
+        registerMapping("air", "spell_power:air", "wind_spellbooks:wind_spell_power", 1.0);
+        registerMapping("water_element", "spell_power:water_element", "cataclysm_spellbooks:abyssal_spell_power", 0.75);
+        registerMapping("water", "spell_power:water", "cataclysm_spellbooks:abyssal_spell_power", 0.75);
 
         String soundTarget = BridgeConfig.SOUND_ATTRIBUTE_IRONS_TARGET.get();
         if (soundTarget != null && !soundTarget.isBlank()) {
@@ -104,6 +108,10 @@ public final class SchoolMappingRegistry {
         registerResist("soul", "irons_spellbooks:eldritch_magic_resist");
         registerResist("blood", "irons_spellbooks:blood_magic_resist");
         registerResist("nature", "irons_spellbooks:nature_magic_resist");
+        registerResist("earth", "irons_spellbooks:nature_magic_resist");
+        registerResist("air", "wind_spellbooks:wind_magic_resist");
+        registerResist("wind", "wind_spellbooks:wind_magic_resist");
+        registerResist("water", "cataclysm_spellbooks:abyssal_magic_resist");
 
         // Dump all relevant magic attributes in registry so missing/renamed IDs are immediately obvious
         dumpMagicRegistryAttributes();

@@ -19,6 +19,7 @@ bin/
 
 # Minecraft / NeoForge Runs
 run/
+run-gametest/
 logs/
 crash-reports/
 

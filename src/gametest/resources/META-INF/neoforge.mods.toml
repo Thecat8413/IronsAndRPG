@@ -1,0 +1,16 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "irons_rpg_bridge_tests"
+version = "0.1.0"
+displayName = "Iron's RPG Bridge GameTests"
+description = '''Headless NeoForge GameTest suite for irons_rpg_bridge.'''
+
+[[dependencies.irons_rpg_bridge_tests]]
+modId = "irons_rpg_bridge"
+type = "required"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

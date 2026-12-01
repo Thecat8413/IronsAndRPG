@@ -24,7 +24,7 @@ class AttributeSyncMathTest {
         ResourceLocation bridgedToIronsId = IronsRpgBridgeMod.id("from_spell_power/irons_spellbooks_fire_spell_power");
         ResourceLocation bridgedToSpId = IronsRpgBridgeMod.id("from_irons/spell_power_fire");
 
-        double spBase = 0.0;
+        double spBase = 1.0;
         double ironsBase = 1.0;
         double generalBase = 1.0;
 
@@ -46,7 +46,7 @@ class AttributeSyncMathTest {
             double rawIrons = AttributeSyncHandler.computeRawValue(ironsBase, ironsMods, AttributeSyncHandler.IS_BRIDGED_MODIFIER);
             double rawGeneral = AttributeSyncHandler.computeRawValue(generalBase, generalMods, AttributeSyncHandler.IS_BRIDGED_MODIFIER);
 
-            double toIrons = AttributeSyncHandler.computeSpellPowerToIronsBonus(rawSp, 0.04, 1.0, 2.0);
+            double toIrons = AttributeSyncHandler.computeSpellPowerToIronsBonus(rawSp, spBase, 0.04, 1.0, 2.0);
             double toSpFromSchool = AttributeSyncHandler.computeIronsToSpellPowerBonus(rawIrons, 15.0, 1.0);
             double toSpFromGeneral = AttributeSyncHandler.computeIronsToSpellPowerBonus(rawGeneral, 15.0, 0.5);
             double totalToSp = toSpFromSchool + toSpFromGeneral;
@@ -93,6 +93,9 @@ class AttributeSyncMathTest {
 
     @Test
     void splitWeightAndCapsEnforceConfiguredBounds() {
+        // Baseline 1.0 Spell Power yields 0 bonus
+        assertEquals(0.0, AttributeSyncHandler.computeSpellPowerToIronsBonus(1.0, 1.0, 0.04, 1.0, 2.0), EPS);
+
         // Arcane -> Ender (0.5x) & Evocation (0.5x)
         double splitIrons = AttributeSyncHandler.computeSpellPowerToIronsBonus(10.0, 0.04, 0.5, 2.0);
         assertEquals(0.20, splitIrons, EPS);

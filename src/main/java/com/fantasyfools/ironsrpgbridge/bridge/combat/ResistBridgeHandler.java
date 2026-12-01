@@ -97,7 +97,7 @@ public final class ResistBridgeHandler {
                 .map(key -> key.location().getPath().toLowerCase(Locale.ROOT))
                 .orElse("");
 
-        for (String school : new String[]{"fire", "frost", "ice", "lightning", "healing", "holy", "arcane", "soul", "blood", "nature"}) {
+        for (String school : new String[]{"fire", "frost", "ice", "lightning", "healing", "holy", "arcane", "soul", "blood", "nature", "earth", "air", "wind", "water"}) {
             if (path.contains(school)) {
                 return SchoolMappingRegistry.getSchoolResistAttr(school)
                         .map(attr -> readAttributeOrDefault(target, attr, 1.0))
