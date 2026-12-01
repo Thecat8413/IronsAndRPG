@@ -157,7 +157,7 @@ public final class BridgeConfig {
         builder.push("diagnostics");
         ENABLE_DIAGNOSTIC_LOGGING = builder
                 .comment("Emit detailed [IRB-DIAG] diagnostic logs at INFO level into latest.log for troubleshooting.")
-                .define("enableDiagnosticLogging", true);
+                .define("enableDiagnosticLogging", false);
         LOG_VERBOSE_TICKS = builder
                 .comment("Also log no-op player tick checks and every client tooltip/ammo poll (very noisy).")
                 .define("logVerboseTicks", false);

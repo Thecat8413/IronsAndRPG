@@ -20,7 +20,7 @@ public final class DiagLog {
     }
 
     public static boolean isEnabled() {
-        return !BridgeConfig.SPEC.isLoaded() || BridgeConfig.ENABLE_DIAGNOSTIC_LOGGING.get();
+        return BridgeConfig.SPEC.isLoaded() && BridgeConfig.ENABLE_DIAGNOSTIC_LOGGING.get();
     }
 
     public static boolean isVerboseTickEnabled() {
